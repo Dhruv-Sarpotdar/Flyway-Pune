@@ -1,4 +1,4 @@
-HEAD
+
 # Flyway-Pune
 
 # Pune eBird Biodiversity Explorer (2021–2025)
