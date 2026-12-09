@@ -55,7 +55,18 @@ RARITY_TIERS: list[tuple[str, float]] = [
 
 FLYWAY_CSS = """
 <style>
-    .stApp {
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #ffffff !important;
+        border: 1px dashed #1f5434 !important;
+        color: #15291e !important;
+    }
+    [data-testid="stFileUploaderDropzone"] * {
+        color: #15291e !important;
+    }
+    [data-testid="stFileUploaderDropzone"] button {
+        background-color: #1f5434 !important;
+        color: #ffffff !important;
+    }.stApp {
         background-color: #f4f6f1;
         color: #15291e;
     }
