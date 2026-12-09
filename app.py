@@ -17,6 +17,9 @@ st.set_page_config(
 
 PARQUET_PATH = Path("data/processed/pune_ebd_2021_2025.parquet")
 CSV_PATH = Path("data/processed/pune_ebd_2021_2025.csv")
+PARQUET_URL = (
+    "https://huggingface.co/datasets/Drew612/flyway-pune-data/resolve/main/pune_ebd_2021_2025.parquet"
+)
 INAT_OBS_ENDPOINT = "https://api.inaturalist.org/v1/observations"
 
 MONTH_LABELS: dict[int, str] = {
@@ -247,8 +250,8 @@ FLYWAY_CSS = """
         color: #144227 !important;
         font-weight: 700 !important;
     }
-    [data-baseweb="tab-highlight"],
-    [data-testid="stTabHighlight"] {
+    [data-testid="stTabHighlight"],
+    [data-baseweb="tab-highlight"] {
         background-color: #1f5434 !important;
     }
 </style>
@@ -271,11 +274,17 @@ class SpeciesSummary:
     top_hotspot: str
     mean_count: float | None
     max_count: int | None
-PARQUET_URL = "https://huggingface.co/datasets/Drew612/flyway-pune-data/resolve/main/pune_ebd_2021_2025.parquet"
 
 
 @st.cache_data(show_spinner="Loading Flyway Pune records...")
 def load_observations(uploaded_file=None) -> tuple[pd.DataFrame, bool]:
+    if uploaded_file is not None:
+        name = uploaded_file.name.lower()
+        if name.endswith(".parquet"):
+            return pd.read_parquet(uploaded_file), False
+        if name.endswith(".csv"):
+            return pd.read_csv(uploaded_file, low_memory=False), False
+
     if PARQUET_PATH.exists():
         return pd.read_parquet(PARQUET_PATH), False
     if CSV_PATH.exists():
@@ -328,6 +337,7 @@ def load_observations(uploaded_file=None) -> tuple[pd.DataFrame, bool]:
     )
     return sample, True
 
+
 def style_plotly_light(fig):
     fig.update_layout(
         paper_bgcolor="#ffffff",
@@ -373,11 +383,6 @@ def infer_season_pattern(month_checklist_counts: pd.Series, total_checklists: in
         return "Year-Round Resident"
     return "Seasonal Stopover / Patchy"
 
-uploaded_file = st.sidebar.file_uploader(
-        "Upload eBird dataset (.parquet or .csv)",
-        type=["parquet", "csv"],
-    )
-df, is_demo = load_observations(uploaded_file)
 
 def apply_filters(
     df: pd.DataFrame,
@@ -666,15 +671,17 @@ def render_flyway_species_card(
         .rename(columns={"LOCALITY": "Hotspot"})
     )
     if not top_hotspots.empty:
-        st.dataframe(top_hotspots, use_container_width=True, hide_index=True)
+        st.dataframe(top_hotspots, width="stretch", hide_index=True)
 
+    active_key = f"inat_active_{key_prefix}"
+    safe_slug = "".join(ch if ch.isalnum() else "_" for ch in profile.common_name)
     if st.button(
         f"Fetch iNaturalist behavior, notes & photos — {profile.common_name}",
-        key=f"inat_btn_{key_prefix}_{profile.common_name}",
+        key=f"inat_btn_{key_prefix}_{safe_slug}",
     ):
-        st.session_state[f"inat_active_{key_prefix}"] = profile.common_name
+        st.session_state[active_key] = profile.common_name
 
-    if st.session_state.get(f"inat_active_{key_prefix}") == profile.common_name:
+    if st.session_state.get(active_key) == profile.common_name:
         inat = fetch_inat_context(profile.scientific_name, profile.common_name)
         with st.container(border=True):
             if not inat.get("ok"):
@@ -689,7 +696,7 @@ def render_flyway_species_card(
                         pd.DataFrame(
                             inat["annotations"], columns=["Annotation", "Sample Count"]
                         ),
-                        use_container_width=True,
+                        width="stretch",
                         hide_index=True,
                     )
                 else:
@@ -710,13 +717,21 @@ def render_flyway_species_card(
                             st.image(
                                 photo["url"],
                                 caption=photo["caption"],
-                                use_container_width=True,
+                                width="stretch",
                             )
 
 
 def run_app() -> None:
     st.markdown(FLYWAY_CSS, unsafe_allow_html=True)
-    df, is_demo = load_observations()
+
+    st.sidebar.markdown("### Flyway Pune Filters")
+    uploaded_file = st.sidebar.file_uploader(
+        "Upload eBird dataset (.parquet or .csv)",
+        type=["parquet", "csv"],
+        key="flyway_dataset_uploader",
+    )
+
+    df, is_demo = load_observations(uploaded_file)
 
     st.markdown(
         """
@@ -730,18 +745,21 @@ def run_app() -> None:
 
     if is_demo:
         st.info(
-            "Sample preview active. Run `python preprocess_ebd.py` with your eBird file to load the full dataset."
+            "Sample preview active. Dataset will load automatically once available, or upload a `.parquet` / `.csv` file in the sidebar."
         )
 
-    st.sidebar.markdown("### Flyway Pune Filters")
-    if PARQUET_PATH.exists():
+    if uploaded_file is not None:
+        st.sidebar.markdown(f"**Source:** `{uploaded_file.name}`")
+    elif PARQUET_PATH.exists():
         ts = pd.to_datetime(PARQUET_PATH.stat().st_mtime, unit="s").strftime("%Y-%m-%d %H:%M")
         st.sidebar.markdown(f"**Dataset:** `{PARQUET_PATH.name}`  \n**Updated:** {ts}")
     elif CSV_PATH.exists():
         ts = pd.to_datetime(CSV_PATH.stat().st_mtime, unit="s").strftime("%Y-%m-%d %H:%M")
         st.sidebar.markdown(f"**Dataset:** `{CSV_PATH.name}`  \n**Updated:** {ts}")
+    elif PARQUET_URL.strip():
+        st.sidebar.markdown("**Source:** Hugging Face Hub (`pune_ebd_2021_2025.parquet`)")
 
-    if st.sidebar.button("Reload Dataset"):
+    if st.sidebar.button("Reload Dataset", key="reload_dataset_btn"):
         st.cache_data.clear()
         st.rerun()
 
@@ -750,10 +768,14 @@ def run_app() -> None:
         if "year" in df.columns
         else []
     )
-    selected_years = st.sidebar.multiselect("Years", available_years, default=available_years)
-    complete_only = st.sidebar.checkbox("Complete checklists only", value=True)
+    selected_years = st.sidebar.multiselect(
+        "Years", available_years, default=available_years, key="filter_years"
+    )
+    complete_only = st.sidebar.checkbox(
+        "Complete checklists only", value=True, key="filter_complete_only"
+    )
     approved_only = (
-        st.sidebar.checkbox("Approved records only", value=False)
+        st.sidebar.checkbox("Approved records only", value=False, key="filter_approved_only")
         if "APPROVED" in df.columns
         else False
     )
@@ -764,7 +786,9 @@ def run_app() -> None:
         else []
     )
     selected_locality = st.sidebar.selectbox(
-        "Locality / Hotspot (Top 50)", ["All Localities"] + top_localities
+        "Locality / Hotspot (Top 50)",
+        ["All Localities"] + top_localities,
+        key="filter_locality",
     )
 
     district_df, view_df = apply_filters(
@@ -841,7 +865,7 @@ def run_app() -> None:
                         orientation="h",
                         color_discrete_sequence=["#1f5434"],
                     )
-                    st.plotly_chart(style_plotly_light(fig_sp), use_container_width=True)
+                    st.plotly_chart(style_plotly_light(fig_sp), width="stretch")
 
             with right:
                 with st.container(border=True):
@@ -860,7 +884,7 @@ def run_app() -> None:
                         markers=True,
                         color_discrete_sequence=["#1f5434"],
                     )
-                    st.plotly_chart(style_plotly_light(fig_mo), use_container_width=True)
+                    st.plotly_chart(style_plotly_light(fig_mo), width="stretch")
 
             with st.container(border=True):
                 st.subheader("Rarity Finder")
@@ -871,14 +895,25 @@ def run_app() -> None:
                 tier_labels = [label for label, _ in RARITY_TIERS]
                 with f1:
                     chosen_tiers = st.multiselect(
-                        "Rarity tiers", tier_labels, default=tier_labels[:2]
+                        "Rarity tiers",
+                        tier_labels,
+                        default=tier_labels[:2],
+                        key="rarity_tiers_select",
                     )
                 with f2:
                     min_chk = st.number_input(
-                        "Min checklists", min_value=1, max_value=1000, value=1
+                        "Min checklists",
+                        min_value=1,
+                        max_value=1000,
+                        value=1,
+                        key="rarity_min_chk",
                     )
                 with f3:
-                    search_q = st.text_input("Search species name", "").strip().lower()
+                    search_q = (
+                        st.text_input("Search species name", "", key="rarity_search_q")
+                        .strip()
+                        .lower()
+                    )
 
                 rarity_df = species_table[
                     species_table["rarity_tier"].isin(chosen_tiers)
@@ -913,7 +948,7 @@ def run_app() -> None:
                         district_pct=lambda d: d["district_pct"].round(4),
                         total_individuals=lambda d: d["total_individuals"].fillna(0).astype(int),
                     ),
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                     column_config={
                         "COMMON NAME": "Species",
@@ -963,7 +998,7 @@ def run_app() -> None:
             ]
             st.dataframe(
                 view_df[feed_cols].tail(25).iloc[::-1],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 column_config={
                     "OBSERVATION DATE": "Date",
@@ -1003,10 +1038,16 @@ def run_app() -> None:
             ] or all_sp[:3]
 
             with c_sp:
-                tracked = st.multiselect("Track species", all_sp, default=defaults)
+                tracked = st.multiselect(
+                    "Track species", all_sp, default=defaults, key="corridor_tracked_sp"
+                )
             with c_min:
                 min_m_chk = st.number_input(
-                    "Min checklists / month", min_value=1, max_value=1000, value=25
+                    "Min checklists / month",
+                    min_value=1,
+                    max_value=1000,
+                    value=25,
+                    key="corridor_min_m_chk",
                 )
 
             if tracked:
@@ -1038,7 +1079,7 @@ def run_app() -> None:
                             "COMMON NAME": "Species",
                         },
                     )
-                    st.plotly_chart(style_plotly_light(fig_mig), use_container_width=True)
+                    st.plotly_chart(style_plotly_light(fig_mig), width="stretch")
 
                 focus_sp = tracked[0]
                 with st.container(border=True):
@@ -1085,14 +1126,17 @@ def run_app() -> None:
                         paper_bgcolor="#ffffff",
                         font=dict(color="#15291e"),
                     )
-                    st.plotly_chart(fig_hm, use_container_width=True)
+                    st.plotly_chart(fig_hm, width="stretch")
 
             with st.container(border=True):
                 st.markdown("#### Seasonal Corridor Ranking")
                 s1, s2 = st.columns([2, 1])
                 with s1:
                     window_choice = st.selectbox(
-                        "Season corridor", list(SEASON_WINDOWS.keys()), index=0
+                        "Season corridor",
+                        list(SEASON_WINDOWS.keys()),
+                        index=0,
+                        key="corridor_season_choice",
                     )
                 with s2:
                     min_sp_chk = st.slider(
@@ -1127,7 +1171,7 @@ def run_app() -> None:
                     ranked[["COMMON NAME", "total_checklists", "window_share_pct"]]
                     .head(25)
                     .assign(window_share_pct=lambda d: d["window_share_pct"].round(1)),
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                     column_config={
                         "COMMON NAME": "Species",
