@@ -272,19 +272,20 @@ class SpeciesSummary:
     mean_count: float | None
     max_count: int | None
 
-@st.cache_data(show_spinner="Loading Flyway Pune records...")
-def load_observations(uploaded_file=None) -> tuple[pd.DataFrame, bool]:
-    if uploaded_file is not None:
-        name = uploaded_file.name.lower()
-        if name.endswith(".parquet"):
-            return pd.read_parquet(uploaded_file), False
-        if name.endswith(".csv"):
-            return pd.read_csv(uploaded_file, low_memory=False), False
+PARQUET_URL = "https://huggingface.co/datasets/<your-user>/<your-dataset-repo>/resolve/main/pune_ebd_2021_2025.parquet"
 
+
+@st.cache_data(show_spinner="Loading Flyway Pune records...")
+def load_observations() -> tuple[pd.DataFrame, bool]:
     if PARQUET_PATH.exists():
         return pd.read_parquet(PARQUET_PATH), False
     if CSV_PATH.exists():
         return pd.read_csv(CSV_PATH, low_memory=False), False
+    if PARQUET_URL.strip():
+        try:
+            return pd.read_parquet(PARQUET_URL.strip()), False
+        except Exception as exc:
+            st.warning(f"Could not load dataset from URL ({exc}); showing sample preview.")
 
     sample = pd.DataFrame(
         {
@@ -327,7 +328,6 @@ def load_observations(uploaded_file=None) -> tuple[pd.DataFrame, bool]:
         }
     )
     return sample, True
-
 
 def style_plotly_light(fig):
     fig.update_layout(
