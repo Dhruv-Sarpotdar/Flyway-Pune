@@ -276,7 +276,7 @@ PARQUET_URL = "https://huggingface.co/datasets/<your-user>/<your-dataset-repo>/r
 
 
 @st.cache_data(show_spinner="Loading Flyway Pune records...")
-def load_observations() -> tuple[pd.DataFrame, bool]:
+def load_observations(uploaded_file=None) -> tuple[pd.DataFrame, bool]:
     if PARQUET_PATH.exists():
         return pd.read_parquet(PARQUET_PATH), False
     if CSV_PATH.exists():
