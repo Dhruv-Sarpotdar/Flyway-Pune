@@ -272,9 +272,15 @@ class SpeciesSummary:
     mean_count: float | None
     max_count: int | None
 
-
 @st.cache_data(show_spinner="Loading Flyway Pune records...")
-def load_observations() -> tuple[pd.DataFrame, bool]:
+def load_observations(uploaded_file=None) -> tuple[pd.DataFrame, bool]:
+    if uploaded_file is not None:
+        name = uploaded_file.name.lower()
+        if name.endswith(".parquet"):
+            return pd.read_parquet(uploaded_file), False
+        if name.endswith(".csv"):
+            return pd.read_csv(uploaded_file, low_memory=False), False
+
     if PARQUET_PATH.exists():
         return pd.read_parquet(PARQUET_PATH), False
     if CSV_PATH.exists():
@@ -368,6 +374,11 @@ def infer_season_pattern(month_checklist_counts: pd.Series, total_checklists: in
         return "Year-Round Resident"
     return "Seasonal Stopover / Patchy"
 
+uploaded_file = st.sidebar.file_uploader(
+        "Upload eBird dataset (.parquet or .csv)",
+        type=["parquet", "csv"],
+    )
+df, is_demo = load_observations(uploaded_file)
 
 def apply_filters(
     df: pd.DataFrame,
