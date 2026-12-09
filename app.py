@@ -984,31 +984,6 @@ def run_app() -> None:
                 selected_bird, view_df, district_df, key_prefix="species"
             )
 
-            st.subheader("Recent Sightings Feed")
-            feed_cols = [
-                c
-                for c in [
-                    "OBSERVATION DATE",
-                    "COMMON NAME",
-                    "SCIENTIFIC NAME",
-                    "LOCALITY",
-                    "obs_count_num",
-                ]
-                if c in view_df.columns
-            ]
-            st.dataframe(
-                view_df[feed_cols].tail(25).iloc[::-1],
-                width="stretch",
-                hide_index=True,
-                column_config={
-                    "OBSERVATION DATE": "Date",
-                    "COMMON NAME": "Species",
-                    "SCIENTIFIC NAME": "Scientific Name",
-                    "LOCALITY": "Hotspot / Locality",
-                    "obs_count_num": "Count",
-                },
-            )
-
     with tab_corridor:
         st.subheader("Migration Corridor & Seasonality")
         st.caption(
