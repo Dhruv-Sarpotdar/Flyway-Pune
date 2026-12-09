@@ -272,7 +272,7 @@ class SpeciesSummary:
     mean_count: float | None
     max_count: int | None
 
-PARQUET_URL = "https://huggingface.co/datasets/<your-user>/<your-dataset-repo>/resolve/main/pune_ebd_2021_2025.parquet"
+PARQUET_URL = "https://huggingface.co/datasets/Drew612/flyway-pune-data/blob/main/pune_ebd_2021_2025.parquet"
 
 
 @st.cache_data(show_spinner="Loading Flyway Pune records...")
