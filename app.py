@@ -120,22 +120,6 @@ FLYWAY_CSS = """
         border-color: #163e26 !important;
         border-radius: 10px !important;
     }
-    [data-testid="stFileUploaderDropzone"] {
-        background-color: #ffffff !important;
-        border: 1px dashed #1f5434 !important;
-        border-radius: 10px !important;
-        color: #15291e !important;
-    }
-    [data-testid="stFileUploaderDropzone"] * {
-        color: #15291e !important;
-    }
-    [data-testid="stFileUploaderDropzone"] button {
-        background-color: #1f5434 !important;
-        color: #ffffff !important;
-        -webkit-text-fill-color: #ffffff !important;
-        border-color: #163e26 !important;
-        border-radius: 8px !important;
-    }
     .stButton > button,
     .stButton > button * {
         background-color: #1f5434 !important;
