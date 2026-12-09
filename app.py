@@ -55,18 +55,7 @@ RARITY_TIERS: list[tuple[str, float]] = [
 
 FLYWAY_CSS = """
 <style>
-    [data-testid="stFileUploaderDropzone"] {
-        background-color: #ffffff !important;
-        border: 1px dashed #1f5434 !important;
-        color: #15291e !important;
-    }
-    [data-testid="stFileUploaderDropzone"] * {
-        color: #15291e !important;
-    }
-    [data-testid="stFileUploaderDropzone"] button {
-        background-color: #1f5434 !important;
-        color: #ffffff !important;
-    }.stApp {
+    .stApp {
         background-color: #f4f6f1;
         color: #15291e;
     }
@@ -130,6 +119,22 @@ FLYWAY_CSS = """
         -webkit-text-fill-color: #ffffff !important;
         border-color: #163e26 !important;
         border-radius: 10px !important;
+    }
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #ffffff !important;
+        border: 1px dashed #1f5434 !important;
+        border-radius: 10px !important;
+        color: #15291e !important;
+    }
+    [data-testid="stFileUploaderDropzone"] * {
+        color: #15291e !important;
+    }
+    [data-testid="stFileUploaderDropzone"] button {
+        background-color: #1f5434 !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        border-color: #163e26 !important;
+        border-radius: 8px !important;
     }
     .stButton > button,
     .stButton > button * {
@@ -993,31 +998,6 @@ def run_app() -> None:
             )
             render_flyway_species_card(
                 selected_bird, view_df, district_df, key_prefix="species"
-            )
-
-            st.subheader("Recent Sightings Feed")
-            feed_cols = [
-                c
-                for c in [
-                    "OBSERVATION DATE",
-                    "COMMON NAME",
-                    "SCIENTIFIC NAME",
-                    "LOCALITY",
-                    "obs_count_num",
-                ]
-                if c in view_df.columns
-            ]
-            st.dataframe(
-                view_df[feed_cols].tail(25).iloc[::-1],
-                width="stretch",
-                hide_index=True,
-                column_config={
-                    "OBSERVATION DATE": "Date",
-                    "COMMON NAME": "Species",
-                    "SCIENTIFIC NAME": "Scientific Name",
-                    "LOCALITY": "Hotspot / Locality",
-                    "obs_count_num": "Count",
-                },
             )
 
     with tab_corridor:
